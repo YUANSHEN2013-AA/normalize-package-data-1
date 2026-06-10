@@ -1,0 +1,48 @@
+diff --git a/lib/fixer.js b/lib/fixer.js
+index 0b8defa..f5bc1ed 100644
+--- a/lib/fixer.js
++++ b/lib/fixer.js
+@@ -209,8 +209,22 @@ module.exports = {
+   },
+ 
+   fixPeople: function (data) {
+-    modifyPeople(data, unParsePerson)
+-    modifyPeople(data, parsePerson)
++    modifyPeople(data, function (person) {
++      if (typeof person === 'string') {
++        person = parsePerson(person)
++      }
++      if (typeof person === 'object' && person !== null) {
++        if (person.web) {
++          person.url = person.web
++          delete person.web
++        }
++        if (person.mail) {
++          person.email = person.mail
++          delete person.mail
++        }
++      }
++      return person
++    })
+   },
+ 
+   fixNameField: function (data, options) {
+@@ -380,18 +394,6 @@ function modifyPeople (data, fn) {
+   return data
+ }
+ 
+-function unParsePerson (person) {
+-  if (typeof person === 'string') {
+-    return person
+-  }
+-  var name = person.name || ''
+-  var u = person.url || person.web
+-  var wrappedUrl = u ? (' (' + u + ')') : ''
+-  var e = person.email || person.mail
+-  var wrappedEmail = e ? (' <' + e + '>') : ''
+-  return name + wrappedEmail + wrappedUrl
+-}
+-
+ function parsePerson (person) {
+   /* node:coverage disable */
+   // not possible in normal flow
