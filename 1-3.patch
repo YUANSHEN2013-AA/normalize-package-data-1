@@ -1,0 +1,131 @@
+diff --git a/lib/fixer.js b/lib/fixer.js
+index 0b8defa..b2773c1 100644
+--- a/lib/fixer.js
++++ b/lib/fixer.js
+@@ -86,6 +86,23 @@ module.exports = {
+     }
+   },
+ 
++  fixEnginesField: function (data) {
++    if (!data.engines) {
++      return
++    }
++    if (typeof data.engines !== 'object') {
++      this.warn('nonObjectEngines')
++      delete data.engines
++      return
++    }
++    Object.keys(data.engines).forEach(function (k) {
++      if (typeof data.engines[k] !== 'string') {
++        this.warn('nonStringEngine')
++        delete data.engines[k]
++      }
++    }, this)
++  },
++
+   fixBinField: function (data) {
+     if (!data.bin) {
+       return
+diff --git a/lib/normalize.js b/lib/normalize.js
+index e806f11..ad3ff6b 100644
+--- a/lib/normalize.js
++++ b/lib/normalize.js
+@@ -6,7 +6,7 @@ normalize.fixer = fixer
+ var makeWarning = require('./make_warning')
+ 
+ var fieldsToFix = ['name', 'version', 'description', 'repository', 'modules', 'scripts',
+-  'files', 'bin', 'man', 'bugs', 'keywords', 'readme', 'homepage', 'license']
++  'files', 'engines', 'bin', 'man', 'bugs', 'keywords', 'readme', 'homepage', 'license']
+ var otherThingsToFix = ['dependencies', 'people', 'typos']
+ 
+ var thingsToFix = fieldsToFix.map(function (fieldName) {
+diff --git a/lib/warning_messages.json b/lib/warning_messages.json
+index 4890f50..a545704 100644
+--- a/lib/warning_messages.json
++++ b/lib/warning_messages.json
+@@ -26,5 +26,7 @@
+   ,"emptyNormalizedBugs": "Normalized value of bugs field is an empty object. Deleted."
+   ,"nonUrlHomepage": "homepage field must be a string url. Deleted."
+   ,"invalidLicense": "license should be a valid SPDX license expression"
++  ,"nonObjectEngines": "Invalid 'engines' field. Must be an object."
++  ,"nonStringEngine": "Invalid engine value. Must be a string."
+   ,"typo": "%s should probably be %s."
+ }
+diff --git a/test/engines.js b/test/engines.js
+new file mode 100644
+index 0000000..738ad9b
+--- /dev/null
++++ b/test/engines.js
+@@ -0,0 +1,71 @@
++const test = require('node:test')
++const assert = require('node:assert')
++const normalize = require('../lib/normalize')
++
++test('keeps valid engines object with string values', function () {
++  var data = {
++    name: 'test-package',
++    version: '1.0.0',
++    engines: {
++      node: '>=10.0.0',
++      npm: '>=6.0.0',
++    },
++  }
++  normalize(data)
++  assert.ok(data.engines)
++  assert.strictEqual(data.engines.node, '>=10.0.0')
++  assert.strictEqual(data.engines.npm, '>=6.0.0')
++})
++
++test('removes engines when it is not an object', function () {
++  var warnings = []
++  function warn (w) {
++    warnings.push(w)
++  }
++  var data = {
++    name: 'test-package',
++    version: '1.0.0',
++    engines: 'node >=10.0.0',
++  }
++  normalize(data, warn)
++  assert.strictEqual(data.engines, undefined)
++  assert.ok(
++    warnings.some(w => w.includes("Invalid 'engines' field. Must be an object.")),
++    'should warn about non-object engines'
++  )
++})
++
++test('removes non-string engine values', function () {
++  var warnings = []
++  function warn (w) {
++    warnings.push(w)
++  }
++  var data = {
++    name: 'test-package',
++    version: '1.0.0',
++    engines: {
++      node: '>=10.0.0',
++      npm: 123,
++      yarn: { version: '1.0.0' },
++      pnpm: null,
++    },
++  }
++  normalize(data, warn)
++  assert.strictEqual(data.engines.node, '>=10.0.0', 'valid string engine should remain')
++  assert.strictEqual(data.engines.npm, undefined, 'number engine should be removed')
++  assert.strictEqual(data.engines.yarn, undefined, 'object engine should be removed')
++  assert.strictEqual(data.engines.pnpm, undefined, 'null engine should be removed')
++  assert.ok(
++    warnings.some(w => w.includes('Invalid engine value. Must be a string.')),
++    'should warn about non-string engines'
++  )
++})
++
++test('does nothing when engines is not present', function () {
++  var data = {
++    name: 'test-package',
++    version: '1.0.0',
++  }
++  normalize(data)
++  assert.strictEqual(data.engines, undefined)
++})
+\ No newline at end of file
