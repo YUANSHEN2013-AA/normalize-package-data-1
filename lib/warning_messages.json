@@ -27,4 +27,6 @@
   ,"nonUrlHomepage": "homepage field must be a string url. Deleted."
   ,"invalidLicense": "license should be a valid SPDX license expression"
   ,"typo": "%s should probably be %s."
+  ,"nonObjectEngines": "engines must be an object"
+  ,"nonStringEngine": "engine values must be strings"
 }
