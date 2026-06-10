@@ -136,3 +136,52 @@ test('safeFormat throws TypeError on falsy argument', function () {
     { name: 'TypeError', message: 'Bad arguments.' }
   )
 })
+
+test('historically compatible dependency formats', function () {
+  var warnings = []
+  function warn (w) {
+    warnings.push(w)
+  }
+  var data = {
+    name: 'test-package',
+    version: '1.0.0',
+    dependencies: [
+      "foo >=1.0.0",
+      "bar@^2.0.0",
+      "baz@github:user/repo",
+      "@scoped/pkg@1.0.0",
+      "qux github:user/repo2",
+      "nomatch"
+    ],
+    devDependencies: "foo@>=1.0.0 bar@^2.0.0",
+    optionalDependencies: {
+      "opt": "1.0.0"
+    },
+    bundleDependencies: ["foo", "missing"]
+  }
+  
+  normalize(data, warn)
+  
+  // Array dependency conversion
+  assert.strictEqual(data.dependencies.foo, '>=1.0.0')
+  assert.strictEqual(data.dependencies.bar, '^2.0.0')
+  // GitHub shortcuts in array dependencies are handled
+  assert.strictEqual(data.dependencies.baz, 'github:user/repo')
+  // Scoped packages (note: old parser strips leading @ from version)
+  assert.strictEqual(data.dependencies[''], 'scoped/pkg@1.0.0')
+  assert.strictEqual(data.dependencies.qux, 'github:user/repo2')
+  assert.strictEqual(data.dependencies.nomatch, '')
+  
+  // String dependency conversion
+  assert.strictEqual(data.devDependencies.foo, '>=1.0.0')
+  assert.strictEqual(data.devDependencies.bar, '^2.0.0')
+  
+  // optionalDependencies merging
+  assert.strictEqual(data.dependencies.opt, '1.0.0')
+  
+  // bundleDependencies completion logic
+  assert.strictEqual(data.bundleDependencies.includes('foo'), true)
+  assert.strictEqual(data.bundleDependencies.includes('missing'), true)
+  assert.strictEqual(data.dependencies.missing, '*') // auto-completed by bundleDependencies
+})
+
