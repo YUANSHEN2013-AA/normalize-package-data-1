@@ -110,6 +110,96 @@ test('warn if dependencies is not an object', function () {
   )
 })
 
+test('parses legacy dependency string formats without changing behavior', function () {
+  var warnings = []
+  function warn (w) {
+    warnings.push(w)
+  }
+  var data = {
+    name: 'test-package',
+    version: '1.0.0',
+    dependencies: 'foo@^2.0.0 bar@npm/cli',
+  }
+  normalize(data, warn)
+
+  assert.deepStrictEqual(data.dependencies, {
+    foo: '^2.0.0',
+    bar: 'github:npm/cli',
+  })
+  assert.ok(
+    warnings.includes(safeFormat(warningMessages.deprecatedArrayDependencies, 'dependencies')),
+    'should keep warning for legacy string dependencies'
+  )
+})
+
+test('parses legacy array dependency formats without changing behavior', function () {
+  var warnings = []
+  function warn (w) {
+    warnings.push(w)
+  }
+  var data = {
+    name: 'test-package',
+    version: '1.0.0',
+    dependencies: ['foo >=1.0.0', 'foo@^2.0.0', 'bar@npm/cli', 123],
+  }
+  normalize(data, warn)
+
+  assert.deepStrictEqual(data.dependencies, {
+    foo: '^2.0.0',
+    bar: 'github:npm/cli',
+  })
+  assert.ok(
+    warnings.includes(safeFormat(warningMessages.deprecatedArrayDependencies, 'dependencies')),
+    'should keep warning for legacy array dependencies'
+  )
+})
+
+test('auto-fills bundleDependencies into dependencies when missing', function () {
+  var warnings = []
+  function warn (w) {
+    warnings.push(w)
+  }
+  var data = {
+    name: 'test-package',
+    version: '1.0.0',
+    bundledDependencies: ['foo'],
+  }
+  normalize(data, warn)
+
+  assert.deepStrictEqual(data.bundleDependencies, ['foo'])
+  assert.deepStrictEqual(data.dependencies, { foo: '*' })
+  assert.ok(
+    warnings.includes(safeFormat(warningMessages.nonDependencyBundleDependency, 'foo')),
+    'should warn when bundle dependency is missing from dependencies'
+  )
+})
+
+test('merges optionalDependencies into dependencies with optional values winning', function () {
+  var data = {
+    name: 'test-package',
+    version: '1.0.0',
+    dependencies: {
+      foo: '^1.0.0',
+      bar: '^2.0.0',
+    },
+    optionalDependencies: {
+      foo: '^3.0.0',
+      baz: '^4.0.0',
+    },
+  }
+  normalize(data)
+
+  assert.deepStrictEqual(data.optionalDependencies, {
+    foo: '^3.0.0',
+    baz: '^4.0.0',
+  })
+  assert.deepStrictEqual(data.dependencies, {
+    foo: '^3.0.0',
+    bar: '^2.0.0',
+    baz: '^4.0.0',
+  })
+})
+
 test('safeFormat throws TypeError on falsy argument', function () {
   assert.throws(
     () => safeFormat(null),
